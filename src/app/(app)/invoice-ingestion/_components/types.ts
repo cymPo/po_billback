@@ -1,56 +1,30 @@
-export type UploadStatus = "uploading" | "done";
+export type InvoiceStatus =
+ | "needs_review"
+  | "no_match"
+  | "matched"
+  | "processing"
+  | "reviewed"
+  | "failed";
 
-export type UploadFile = {
+export type UploadedInvoice = {
   id: string;
-  file: File;
-  status: UploadStatus;
-  progress: number; // 0..100
-};
+  uploadedAt: string;
+  status: InvoiceStatus;
 
-export type ExtractStatus = "Idle" | "Processing" | "Done" | "Failed";
-
-export type MatchStatus =
-  | "Matched"
-  | "Needs Review"
-  | "No Match"
-  | "Failed"
-  | "Processing";
-
-export type ApiLineItem = {
-  description: string;
-  qty: number;
-  unitPrice: number;
-  lineTotal: number;
-};
-
-export type ApiExtractResult = {
-  id: string;
-  fileName: string;
-  status: Exclude<MatchStatus, "Processing">;
+  // Drawer UI fields
   vendor?: string;
   invoiceNumber?: string;
   poNumber?: string;
+  fileName?: string;
+
+  // Used later (step #4)
+  storagePath?: string;
+
+  // Optional extras
   totalAmount?: number;
-  confidence?: number;
-  notes?: string;
-  items?: ApiLineItem[];
+  matchScore?: number;
+  matchedPurchasedProductId?: string;
+
+  // Keep if you still use it somewhere
+  label?: string;
 };
-
-export type ExtractResult = {
-  id: string;
-  uploadId: string | null;
-  fileName: string;
-  status: MatchStatus;
-
-  vendor: string;
-  invoiceNumber: string;
-  poNumber: string;
-
-  totalAmount: number | null; // ✅ ADD THIS
-
-  itemsCount: number;
-  confidence: number | null;
-  notes: string | null;
-  storagePath: string | null;
-};
-
