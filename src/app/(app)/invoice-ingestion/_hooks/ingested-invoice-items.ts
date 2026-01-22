@@ -43,8 +43,7 @@ export function useIngestedInvoiceItems(
         .from("ingested_invoice_items")
         .select("*")
         // change these column names if yours is different
-        .or(`ingested_invoice_id.eq.${id},invoice_id.eq.${id}`)
-        .order("created_at", { ascending: true });
+        .or(`invoice_id.eq.${id},invoice_id.eq.${id}`)
 
       if (cancelled) return;
 

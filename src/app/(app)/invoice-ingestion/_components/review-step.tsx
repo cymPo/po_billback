@@ -9,6 +9,8 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { InvoiceDrawer } from "./invoice-drawer";
 import { PoCompareForm } from "./po-compare-form";
 import { ReviewPdf, type PdfPlacement } from "./review-pdf";
+import { LineItemsCompare } from "./line-items-compare";
+
 
 import { useInvoiceQueue } from "../_hooks/invoice-queue";
 import { usePdfSource } from "../_hooks/pdf-source";
@@ -95,10 +97,11 @@ export default function ReviewStep() {
 
                     {/* Section 2: Line items (next) */}
                     <div className="rounded-2xl border p-4">
-                        <div className="text-sm font-medium">Extracted items vs matched order items</div>
-                        <div className="mt-1 text-sm text-muted-foreground">
-                            {selectedInvoiceId ? "Next: load extracted line items + matched order items." : "Select an invoice from the drawer."}
-                        </div>
+                        <LineItemsCompare
+                            ingestedInvoiceId={selectedInvoiceId || null}
+                            matchedPurchasedProductId={selected?.matchedPurchasedProductId?.trim() ?? null}
+                        />
+
                     </div>
                 </CardContent>
             </Card>

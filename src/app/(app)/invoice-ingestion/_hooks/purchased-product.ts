@@ -3,18 +3,25 @@
 import * as React from "react";
 import { createClient } from "@/utils/supabase/client";
 
+export type PurchasedProduct = {
+  id: string;
+  po_number: string | null;
+  order_items: string[] | null; // text[]
+  raw: Record<string, unknown>;
+};
+
 export type PurchasedProductResult = {
-  data: Record<string, unknown> | null;
+  data: PurchasedProduct | null;
   loading: boolean;
   error: string | null;
   refresh: () => void;
 };
 
-export function usePurchasedProduct(purchasedProductId: string | null | undefined): PurchasedProductResult {
+export function usePurchasedProduct(id: string | null): PurchasedProductResult {
   const supabase = React.useMemo(() => createClient(), []);
   const [nonce, refresh] = React.useReducer((x: number) => x + 1, 0);
 
-  const [data, setData] = React.useState<Record<string, unknown> | null>(null);
+  const [data, setData] = React.useState<PurchasedProduct | null>(null);
   const [loading, setLoading] = React.useState<boolean>(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -22,9 +29,8 @@ export function usePurchasedProduct(purchasedProductId: string | null | undefine
     let cancelled = false;
 
     async function run() {
-      const id = (purchasedProductId ?? "").trim();
-
-      if (!id) {
+      const poId = (id ?? "").trim();
+      if (!poId) {
         setData(null);
         setLoading(false);
         setError(null);
@@ -34,7 +40,11 @@ export function usePurchasedProduct(purchasedProductId: string | null | undefine
       setLoading(true);
       setError(null);
 
-      const res = await supabase.from("purchased_products").select("*").eq("id", id).maybeSingle();
+      const res = await supabase
+        .from("purchased_products")
+        .select("id,po_number,order_items,raw")
+        .eq("id", poId)
+        .maybeSingle();
 
       if (cancelled) return;
 
@@ -45,7 +55,7 @@ export function usePurchasedProduct(purchasedProductId: string | null | undefine
         return;
       }
 
-      setData((res.data ?? null) as Record<string, unknown> | null);
+      setData((res.data ?? null) as PurchasedProduct | null);
       setLoading(false);
       setError(null);
     }
@@ -54,7 +64,7 @@ export function usePurchasedProduct(purchasedProductId: string | null | undefine
     return () => {
       cancelled = true;
     };
-  }, [purchasedProductId, supabase, nonce]);
+  }, [id, supabase, nonce]);
 
   return { data, loading, error, refresh };
 }
