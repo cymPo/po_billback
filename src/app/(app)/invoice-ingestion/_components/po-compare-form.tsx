@@ -100,6 +100,10 @@ function isSimilarVendor(a: string, b: string): boolean {
     return union > 0 && intersection / union >= 0.6;
 }
 
+function normalizePoNumber(input: string): string {
+    return input.replace(/\s+/g, "").trim();
+}
+
 function CompareRow({
     label,
     extracted,
@@ -346,6 +350,7 @@ export function PoCompareForm({ extracted }: { extracted: ExtractedHeader }) {
                     extracted={local.poNumber}
                     onChange={(v) => setLocal((p) => ({ ...p, poNumber: v }))}
                     poValue={poNumber}
+                    differentWhen={(a, b) => normalizePoNumber(a) !== normalizePoNumber(b)}
                 />
 
                 <CompareRow

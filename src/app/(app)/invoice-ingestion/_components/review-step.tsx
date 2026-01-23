@@ -13,6 +13,7 @@ import { LineItemsCompare } from "./line-items-compare";
 
 
 import { useInvoiceQueue } from "../_hooks/invoice-queue";
+import { usePurchasedProduct } from "../_hooks/purchased-product";
 import { usePdfSource } from "../_hooks/pdf-source";
 
 export default function ReviewStep() {
@@ -36,9 +37,15 @@ export default function ReviewStep() {
         [invoices, selectedInvoiceId]
     );
 
-    const vendorText = selected?.vendor?.trim() ? selected.vendor.trim() : "Unknown vendor";
-    const poText = selected?.poNumber?.trim() ? selected.poNumber.trim() : "—";
-    const invoiceText = selected?.invoiceNumber?.trim() ? selected.invoiceNumber.trim() : "—";
+    const matchedPoId = selected?.matchedPurchasedProductId?.trim()
+        ? selected.matchedPurchasedProductId.trim()
+        : null;
+    const purchasedProduct = usePurchasedProduct(matchedPoId);
+    const poOrderItemIds = React.useMemo(() => {
+        const v = purchasedProduct.data ? purchasedProduct.data["order_items"] : null;
+        if (!Array.isArray(v)) return [];
+        return (v as unknown[]).filter((x): x is string => typeof x === "string");
+    }, [purchasedProduct.data]);
 
     // Public bucket URL source (bucket is public now)
     const pdf = usePdfSource(selected?.storagePath, {
@@ -98,8 +105,7 @@ export default function ReviewStep() {
                     {/* Section 2: Line items (next) */}
                     <div className="rounded-2xl border p-4">
                         <LineItemsCompare
-                            ingestedInvoiceId={selectedInvoiceId || null}
-                            matchedPurchasedProductId={selected?.matchedPurchasedProductId?.trim() ?? null}
+                            poOrderItemIds={poOrderItemIds}
                         />
 
                     </div>
