@@ -14,7 +14,10 @@ type IngestedInvoiceRow = {
   invoice_number: string | null;
   po_number: string | null;
   invoice_date: string | null; // stored as text in your table
+  due_date: string | null;
+  posting_date: string | null;
   total_amount: number | null; // numeric -> number
+  tax: number | null;
   status: string; // NOT NULL in your table
   match_score: number | null;
   matched_purchased_product_id: string | null;
@@ -65,7 +68,7 @@ export function useInvoiceQueue() {
     const { data, error } = await supabase
       .from(TABLE_NAME)
       .select(
-        "id,file_name,storage_path,vendor,invoice_number,po_number,invoice_date,total_amount,status,match_score,matched_purchased_product_id,created_at"
+        "id,file_name,storage_path,vendor,invoice_number,po_number,invoice_date,due_date,posting_date,total_amount,tax,status,match_score,matched_purchased_product_id,created_at"
       )
       .order("created_at", { ascending: false });
 
@@ -86,10 +89,14 @@ export function useInvoiceQueue() {
   vendor: r.vendor ?? undefined,
   invoiceNumber: r.invoice_number ?? undefined,
   poNumber: r.po_number ?? undefined,
+  invoiceDate: r.invoice_date ?? undefined,
+  dueDate: r.due_date ?? undefined,
+  postingDate: r.posting_date ?? undefined,
   fileName: r.file_name ?? undefined,
   storagePath: r.storage_path ?? undefined,
 
   totalAmount: r.total_amount ?? undefined,
+  taxAmount: r.tax ?? undefined,
   matchScore: r.match_score ?? undefined,
   matchedPurchasedProductId: r.matched_purchased_product_id ?? undefined,
 

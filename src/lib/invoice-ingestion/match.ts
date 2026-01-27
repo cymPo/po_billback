@@ -201,12 +201,14 @@ function countMatchedLineItems(invoiceItems: UiLineItem[], poItems: PoLineItem[]
   let matched = 0;
 
   for (const inv of invoiceItems) {
+    const invText = (inv.description || inv.name || "").trim();
+    if (!invText) continue;
     let bestIdx = -1;
     let bestSim = 0;
 
     for (let i = 0; i < poItems.length; i++) {
       if (usedPo.has(i)) continue;
-      const sim = tokenSimilarity(inv.description, poItems[i].productName);
+      const sim = tokenSimilarity(invText, poItems[i].productName);
       if (sim > bestSim) {
         bestSim = sim;
         bestIdx = i;

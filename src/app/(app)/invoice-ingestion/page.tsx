@@ -20,7 +20,7 @@ export default function InvoiceIngestionPage() {
             </div>
 
             <div className="flex items-center justify-between gap-3">
-                <CompactStepper2 step={step} />
+                <CompactStepper2 step={step} onStepChange={(s) => setStep(s)} />
             </div>
 
             {step === 1 ? (

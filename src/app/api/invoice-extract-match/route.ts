@@ -4,6 +4,7 @@ import { makeServiceSupabaseClient } from "@/lib/invoice-ingestion/supabase";
 import {
   extractInvoiceWithGemini,
   mapExtractionToUi,
+  assignGlCodesWithGemini,
 } from "@/lib/invoice-ingestion/extract";
 import { matchInvoiceToPurchasedProducts } from "@/lib/invoice-ingestion/match";
 import { saveIngestedInvoice } from "@/lib/invoice-ingestion/persist";
@@ -16,9 +17,33 @@ type Body = {
   storagePath: string;
 };
 
+type GlAccount = { code: string; name: string };
+
+async function loadGlAccounts(supabase: ReturnType<typeof makeServiceSupabaseClient>) {
+  const res = await supabase
+    .from("v2_gl_accounts")
+    .select("gl_account_code, gl_account_name")
+    .limit(2000);
+
+  if (res.error || !res.data) return [];
+
+  return (res.data as Array<{ gl_account_code: string | null; gl_account_name: string | null }>)
+    .map((row) => ({
+      code: String(row.gl_account_code ?? "").trim(),
+      name: String(row.gl_account_name ?? "").trim(),
+    }))
+    .filter((row) => row.code.length > 0 && row.name.length > 0) as GlAccount[];
+}
+
+function isGlGeminiEnabled() {
+  return String(process.env.ENABLE_GEMINI_GL_MATCHING ?? "").trim() === "true";
+}
+
 export async function POST(req: Request) {
   try {
     const supabase = makeServiceSupabaseClient();
+    const glAccounts = await loadGlAccounts(supabase);
+    const allowedGlCodes = new Set(glAccounts.map((g) => g.code));
 
     const body = (await req.json()) as Partial<Body>;
     const fileName = body.fileName?.trim() ?? "";
@@ -53,7 +78,28 @@ export async function POST(req: Request) {
       buffer,
     });
 
-    const ui = mapExtractionToUi(extraction);
+    let ui = mapExtractionToUi(extraction, allowedGlCodes);
+
+    if (isGlGeminiEnabled() && glAccounts.length > 0 && ui.items.length > 0) {
+      const assignments = await assignGlCodesWithGemini({
+        lineItems: ui.items,
+        glAccounts,
+      });
+      const byIndex = new Map<number, string | null>(
+        assignments.map((a) => [a.index, a.gl_code])
+      );
+
+      ui = {
+        ...ui,
+        items: ui.items.map((it, idx) => {
+          const assigned = byIndex.get(idx) ?? null;
+          const assignedOk = assigned && allowedGlCodes.has(assigned) ? assigned : null;
+          const existingOk =
+            it.glCode && allowedGlCodes.has(it.glCode) ? it.glCode : null;
+          return { ...it, glCode: assignedOk ?? existingOk ?? null };
+        }),
+      };
+    }
 
     // 3) Match to purchased_products + order_item
     const match = await matchInvoiceToPurchasedProducts({
@@ -73,7 +119,13 @@ export async function POST(req: Request) {
       invoiceNumber: ui.invoiceNumber,
       poNumber: ui.poNumber,
       invoiceDate: ui.invoiceDate,
+      dueDate: ui.dueDate,
+      postingDate: ui.postingDate,
+      invoiceDateRaw: ui.invoiceDateRaw,
+      dueDateRaw: ui.dueDateRaw,
+      postingDateRaw: ui.postingDateRaw,
       totalAmount: ui.totalAmount,
+      taxAmount: ui.taxAmount,
       items: ui.items,
       match,
     });
@@ -91,7 +143,10 @@ export async function POST(req: Request) {
         invoiceNumber: ui.invoiceNumber,
         poNumber: ui.poNumber,
         invoiceDate: ui.invoiceDate,
+        dueDate: ui.dueDate,
+        postingDate: ui.postingDate,
         totalAmount: ui.totalAmount,
+        taxAmount: ui.taxAmount,
         confidence: match.score,
         notes: ui.notes,
         items: ui.items,

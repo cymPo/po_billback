@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import * as React from "react";
 import {
@@ -14,21 +14,31 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-import { createClient } from "@/utils/supabase/client";
-
 import RecentInvoices from "./recent-invoices";
 
 
 import type {
     UploadFile,
     ExtractResult,
-    ApiExtractResult,
     MatchStatus,
 } from "../_components/types";
 
 type Row = ExtractResult & {
     processingStage?: "Uploading" | "Extracting" | "Matching" | "Saving" | "Done";
     processingProgress?: number; // 0..100
+};
+
+type ApiResult = {
+    status?: MatchStatus;
+    vendor?: string;
+    invoiceNumber?: string;
+    poNumber?: string;
+    totalAmount?: number | null;
+    taxAmount?: number | null;
+    items?: unknown[];
+    match?: { score?: number | null } | null;
+    notes?: string | null;
+    storagePath?: string | null;
 };
 
 function truncateFilename(name: string, max = 32) {
@@ -59,6 +69,28 @@ function labelForStatus(status: MatchStatus) {
 
 function fileKey(f: File) {
     return `${f.name}::${f.size}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null;
+}
+
+function isApiResult(value: unknown): value is ApiResult {
+    return isRecord(value);
+}
+
+const NOTE_ERROR_MARKERS = [
+    "missing gemini_api_key",
+    "no readable pdf text found",
+    "gemini returned invalid json",
+    "failed to process invoice",
+];
+
+function shouldShowNotes(status: MatchStatus | "Failed", notes: string | null | undefined) {
+    if (!notes) return false;
+    if (status === "Failed") return true;
+    const lower = notes.toLowerCase();
+    return NOTE_ERROR_MARKERS.some((marker) => lower.includes(marker));
 }
 
 export default function IngestStep({ onContinue }: { onContinue: () => void }) {
@@ -137,6 +169,7 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
             invoiceNumber: "—",
             poNumber: "—",
             totalAmount: null,
+            taxAmount: null,
             itemsCount: 0,
             confidence: null,
             notes: null,
@@ -149,115 +182,45 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
         setResults((prev) => [...placeholders, ...prev]);
     }
 
-    async function uploadAllToStorageImmediate(currentUploads: UploadFile[]) {
-        const supabase = createClient();
-
-        const tasks = currentUploads.map(async (u) => {
-            const safeName = u.file.name.replace(/[^\w.\-() ]+/g, "_");
-            const storagePath = `invoice-ingestion/${crypto.randomUUID()}_${safeName}`;
-
-            const { error } = await supabase.storage
-                .from("invoices")
-                .upload(storagePath, u.file, {
-                    contentType: u.file.type || "application/pdf",
-                    upsert: false,
-                });
-
-            if (error) throw new Error(error.message);
-            return { uploadId: u.id, storagePath };
-        });
-
-        const settled = await Promise.allSettled(tasks);
-
-        settled.forEach((s, i) => {
-            const uploadId = currentUploads[i].id;
-
-            if (s.status === "fulfilled") {
-                updateResultByUploadId(uploadId, {
-                    storagePath: s.value.storagePath,
-                    vendor: "Uploaded ✓",
-                    processingStage: "Extracting",
-                    processingProgress: 25,
-                });
-
-                setUploads((prev) =>
-                    prev.map((x) => (x.id === uploadId ? { ...x, status: "done" } : x))
-                );
-            } else {
-                updateResultByUploadId(uploadId, {
-                    status: "Failed",
-                    vendor: "Upload failed",
-                    notes: s.reason instanceof Error ? s.reason.message : "Upload failed",
-                    processingStage: "Done",
-                    processingProgress: 100,
-                });
-
-                setUploads((prev) =>
-                    prev.map((x) => (x.id === uploadId ? { ...x, status: "done" } : x))
-                );
-            }
-        });
-
-        // return only successful uploads
-        const ok = settled
-            .map((s, i) => ({ s, u: currentUploads[i] }))
-            .filter((x) => x.s.status === "fulfilled")
-            .map((x) => ({
-                uploadId: x.u.id,
-                fileName: x.u.file.name,
-                storagePath: (
-                    x.s as PromiseFulfilledResult<{ uploadId: string; storagePath: string }>
-                ).value.storagePath,
-            }));
-
-        return ok;
-    }
-
-    async function processExtractMatchQueue(
-        items: { uploadId: string; fileName: string; storagePath: string }[],
-        concurrency = 2
-    ) {
+    async function processIngestionQueue(currentUploads: UploadFile[], concurrency = 2) {
         let idx = 0;
 
-        async function runOne(x: {
-            uploadId: string;
-            fileName: string;
-            storagePath: string;
-        }) {
-            updateResultByUploadId(x.uploadId, {
+        async function runOne(u: UploadFile) {
+            updateResultByUploadId(u.id, {
                 status: "Processing",
-                vendor: "Extracting…",
-                invoiceNumber: "—",
-                poNumber: "—",
+                vendor: "Extracting...",
+                invoiceNumber: "-",
+                poNumber: "-",
                 totalAmount: null,
+                taxAmount: null,
                 itemsCount: 0,
                 confidence: null,
                 notes: null,
+                storagePath: null,
                 processingStage: "Extracting",
                 processingProgress: 35,
             });
 
-            updateResultByUploadId(x.uploadId, {
+            updateResultByUploadId(u.id, {
                 processingStage: "Matching",
                 processingProgress: 70,
-                vendor: "Matching…",
+                vendor: "Matching...",
             });
 
-            const res = await fetch("/api/invoice-extract-match", {
+            const form = new FormData();
+            form.append("files", u.file);
+
+            const res = await fetch("/api/invoice-ingestion", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    fileName: x.fileName,
-                    storagePath: x.storagePath,
-                }),
+                body: form,
             });
 
             const json = (await res.json()) as
-                | { ok: true; result: ApiExtractResult }
+                | { ok: true; results: unknown[] }
                 | { ok?: false; error?: string };
 
             if (!res.ok || !("ok" in json) || json.ok !== true) {
-                updateResultByUploadId(x.uploadId, {
+                updateResultByUploadId(u.id, {
                     status: "Failed",
                     vendor: "Failed",
                     notes:
@@ -267,37 +230,52 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
                     processingStage: "Done",
                     processingProgress: 100,
                 });
+
+                setUploads((prev) =>
+                    prev.map((x) => (x.id === u.id ? { ...x, status: "done" } : x))
+                );
                 return;
             }
 
-            const api = json.result;
+            const first = Array.isArray(json.results) ? json.results[0] : null;
+            const api = isApiResult(first) ? first : null;
 
-            updateResultByUploadId(x.uploadId, {
+            updateResultByUploadId(u.id, {
                 processingStage: "Saving",
                 processingProgress: 90,
-                vendor: "Saving…",
+                vendor: "Saving...",
             });
 
-            updateResultByUploadId(x.uploadId, {
-                status: api.status ?? "Needs Review",
-                vendor: api.vendor ?? "Unknown Vendor",
-                invoiceNumber: api.invoiceNumber ?? "-",
-                poNumber: api.poNumber ?? "-",
-                totalAmount: typeof api.totalAmount === "number" ? api.totalAmount : null,
-                itemsCount: api.items?.length ?? 0,
-                confidence: typeof api.confidence === "number" ? api.confidence : null,
-                notes: null,
+            // api.match.score is already 0..100
+            const confidence =
+                api && api.match && typeof api.match.score === "number" ? api.match.score : null;
+
+            updateResultByUploadId(u.id, {
+                status: (api?.status as MatchStatus) ?? "Needs Review",
+                vendor: api?.vendor ?? "Unknown Vendor",
+                invoiceNumber: api?.invoiceNumber ?? "-",
+                poNumber: api?.poNumber ?? "-",
+                totalAmount: typeof api?.totalAmount === "number" ? api.totalAmount : null,
+                taxAmount: typeof api?.taxAmount === "number" ? api.taxAmount : null,
+                itemsCount: Array.isArray(api?.items) ? api.items.length : 0,
+                confidence,
+                notes: typeof api?.notes === "string" ? api.notes : null,
+                storagePath: typeof api?.storagePath === "string" ? api.storagePath : null,
                 processingStage: "Done",
                 processingProgress: 100,
             });
+
+            setUploads((prev) =>
+                prev.map((x) => (x.id === u.id ? { ...x, status: "done" } : x))
+            );
         }
 
         async function worker() {
             while (true) {
                 const current = idx;
                 idx += 1;
-                if (current >= items.length) return;
-                await runOne(items[current]);
+                if (current >= currentUploads.length) return;
+                await runOne(currentUploads[current]);
             }
         }
 
@@ -305,7 +283,6 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
             Array.from({ length: Math.max(1, concurrency) }, () => worker())
         );
     }
-
     async function kickProcess() {
         if (isBusyRef.current) return;
 
@@ -316,8 +293,7 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
         setIsBusy(true);
 
         try {
-            const uploaded = await uploadAllToStorageImmediate(batch);
-            await processExtractMatchQueue(uploaded, 2);
+            await processIngestionQueue(batch, 2);
             // ✅ Stay on Step 1 (no auto jump)
         } finally {
             isBusyRef.current = false;
@@ -328,9 +304,6 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
             }
         }
     }
-
-    const hasAnyFinished =
-        results.some((r) => r.status !== "Processing") && results.length > 0;
 
     const canGoReview =
         results.some(
@@ -548,7 +521,7 @@ export default function IngestStep({ onContinue }: { onContinue: () => void }) {
                                             {truncateFilename(r.fileName, 36)}
                                         </div>
 
-                                        {r.notes ? (
+                                        {shouldShowNotes(r.status, r.notes) ? (
                                             <div className="mt-2 text-xs text-destructive">
                                                 {r.notes}
                                             </div>

@@ -13,17 +13,17 @@ import { LineItemsCompare } from "./line-items-compare";
 
 
 import { useInvoiceQueue } from "../_hooks/invoice-queue";
-import { usePurchasedProduct } from "../_hooks/purchased-product";
 import { usePdfSource } from "../_hooks/pdf-source";
 
-export default function ReviewStep() {
-    const { invoices, loading, error } = useInvoiceQueue();
+export default function ReviewStep(_props: { onBack?: () => void }) {
+    const { invoices, loading, error, refresh } = useInvoiceQueue();
     const [selectedInvoiceId, setSelectedInvoiceId] = React.useState<string>("");
 
     // PDF state (default: drawer mode)
     const [pdfPlacement, setPdfPlacement] = React.useState<PdfPlacement>("drawer");
     const [pdfDrawerOpen, setPdfDrawerOpen] = React.useState<boolean>(false);
     const [showDockedPdf, setShowDockedPdf] = React.useState<boolean>(false);
+    const [lineItemsNonce, setLineItemsNonce] = React.useState(0);
 
     // Auto-select first invoice when data arrives
     React.useEffect(() => {
@@ -36,16 +36,6 @@ export default function ReviewStep() {
         () => invoices.find((i) => i.id === selectedInvoiceId),
         [invoices, selectedInvoiceId]
     );
-
-    const matchedPoId = selected?.matchedPurchasedProductId?.trim()
-        ? selected.matchedPurchasedProductId.trim()
-        : null;
-    const purchasedProduct = usePurchasedProduct(matchedPoId);
-    const poOrderItemIds = React.useMemo(() => {
-        const v = purchasedProduct.data ? purchasedProduct.data["order_items"] : null;
-        if (!Array.isArray(v)) return [];
-        return (v as unknown[]).filter((x): x is string => typeof x === "string");
-    }, [purchasedProduct.data]);
 
     // Public bucket URL source (bucket is public now)
     const pdf = usePdfSource(selected?.storagePath, {
@@ -97,15 +87,26 @@ export default function ReviewStep() {
                             vendor: selected?.vendor ?? null,
                             invoiceNumber: selected?.invoiceNumber ?? null,
                             poNumber: selected?.poNumber ?? null,
+                            invoiceDate: selected?.invoiceDate ?? null,
+                            dueDate: selected?.dueDate ?? null,
+                            postingDate: selected?.postingDate ?? null,
                             totalAmount: typeof selected?.totalAmount === "number" ? selected.totalAmount : null,
+                            taxAmount: typeof selected?.taxAmount === "number" ? selected.taxAmount : null,
                             matchedPurchasedProductId: selected?.matchedPurchasedProductId ?? null,
+                        }}
+                        invoiceId={selectedInvoiceId}
+                        onLinked={() => {
+                            void refresh();
+                            setLineItemsNonce((v) => v + 1);
                         }}
                     />
 
                     {/* Section 2: Line items (next) */}
                     <div className="rounded-2xl border p-4">
                         <LineItemsCompare
-                            poOrderItemIds={poOrderItemIds}
+                            key={`${selectedInvoiceId}:${lineItemsNonce}`}
+                            ingestedInvoiceId={selectedInvoiceId}
+                            stackGlInRow={showRightPanel}
                         />
 
                     </div>

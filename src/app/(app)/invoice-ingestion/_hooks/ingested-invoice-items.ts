@@ -8,6 +8,7 @@ export type IngestedInvoiceItemsResult = {
   loading: boolean;
   error: string | null;
   refresh: () => void;
+  updateItem: (id: string, patch: Record<string, unknown>) => Promise<boolean>;
 };
 
 function asId(v: unknown): string {
@@ -23,6 +24,28 @@ export function useIngestedInvoiceItems(
   const [items, setItems] = React.useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  const updateItem = React.useCallback(
+    async (id: string, patch: Record<string, unknown>) => {
+      const rowId = asId(id);
+      if (!rowId) return false;
+
+      const res = await supabase
+        .from("ingested_invoice_items")
+        .update(patch)
+        .eq("id", rowId)
+        .select("id")
+        .single();
+
+      if (res.error) {
+        setError(res.error.message);
+        return false;
+      }
+
+      return true;
+    },
+    [supabase]
+  );
 
   React.useEffect(() => {
     let cancelled = false;
@@ -41,9 +64,11 @@ export function useIngestedInvoiceItems(
 
       const res = await supabase
         .from("ingested_invoice_items")
-        .select("*")
-        // change these column names if yours is different
-        .or(`invoice_id.eq.${id},invoice_id.eq.${id}`)
+        .select(
+          "id,invoice_id,name,description,qty,unit_price,line_total,gl_code,include,po_unit_price,po_line_total,invoice_line_index"
+        )
+        .eq("invoice_id", id)
+        .order("invoice_line_index", { ascending: true })
 
       if (cancelled) return;
 
@@ -65,5 +90,5 @@ export function useIngestedInvoiceItems(
     };
   }, [ingestedInvoiceId, supabase, nonce]);
 
-  return { items, loading, error, refresh };
+  return { items, loading, error, refresh, updateItem };
 }

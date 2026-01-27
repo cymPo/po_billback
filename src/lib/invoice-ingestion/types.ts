@@ -5,11 +5,13 @@ import type { Database } from "@/types/supabase";
 export type SB = SupabaseClient<Database>;
 
 export type GeminiLineItem = {
+  name?: string | null;
   description?: string | null;
   quantity?: number | null;
   unit_price?: number | null;
   amount?: number | null;
   sku?: string | null;
+  gl_code?: string | null;
 };
 
 export type GeminiExtraction = {
@@ -17,17 +19,24 @@ export type GeminiExtraction = {
   invoice_number?: string | null;
   po_number?: string | null;
   invoice_date?: string | null;
+  due_date?: string | null;
+  posting_date?: string | null;
   total?: number | null;
+  tax?: number | null;
   currency?: string | null;
   line_items?: GeminiLineItem[];
   notes?: string | null;
 };
 
 export type UiLineItem = {
+  name: string | null;
   description: string;
-  qty: number;
-  unitPrice: number;
-  lineTotal: number;
+  qty: number | null;
+  unitPrice: number | null;
+  lineTotal: number | null;
+  glCode: string | null;
+  invoiceLineIndex: number | null;
+  extractedRaw: Record<string, unknown> | null;
 };
 
 export type MatchStatus = "Matched" | "Needs Review" | "No Match";
@@ -63,13 +72,20 @@ export type UiResult = {
   id: string;
   fileName: string;
   storagePath: string;
+  invoiceId?: string;
 
-  status: "Needs Review" | "Failed";
+  status: MatchStatus | "Failed";
   vendor: string;
   invoiceNumber: string;
   poNumber: string;
   invoiceDate: string;
+  dueDate: string;
+  postingDate: string;
+  invoiceDateRaw: string | null;
+  dueDateRaw: string | null;
+  postingDateRaw: string | null;
   totalAmount: number | null;
+  taxAmount: number | null;
   notes: string | null;
   items: UiLineItem[];
 

@@ -14,7 +14,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 
 import type { UploadedInvoice } from "./types";
 
@@ -92,6 +92,9 @@ export function InvoiceDrawer({
                     inv.vendor,
                     inv.invoiceNumber,
                     inv.poNumber,
+                    inv.invoiceDate,
+                    inv.dueDate,
+                    inv.postingDate,
                     inv.fileName,
                     inv.uploadedAt,
                     inv.status,
@@ -125,7 +128,9 @@ export function InvoiceDrawer({
                         <div className="px-3 py-4">
                             {/* Title row: keep space for Sheet close button */}
                             <div className="flex items-center gap-2 pr-12">
-                                <div className="text-sm font-medium">Uploaded invoices</div>
+                                <SheetTitle className="text-sm font-medium">
+                                    Uploaded invoices
+                                </SheetTitle>
                                 <Badge variant="secondary" className="rounded-full">
                                     {invoices.length}
                                 </Badge>
