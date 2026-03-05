@@ -1,7 +1,7 @@
 export type NavItem = {
   href: string;
   label: string;
-  icon: "overview" | "ingestion" | "invoices" | "settings";
+  icon: "ingestion" | "invoices" | "settings";
   badge?: string;
 };
 
@@ -14,7 +14,6 @@ export const DASHBOARD_NAV: NavSection[] = [
   {
     title: "Workspace",
     items: [
-      { href: "/dashboard", label: "Overview", icon: "overview" },
       {
         href: "/invoice-ingestion",
         label: "Invoice Ingestion",

@@ -30,7 +30,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
 import {
-  LayoutDashboard,
   Settings,
   FileUp,
   Receipt,
@@ -45,8 +44,6 @@ import { ThemeToggle } from "@/components/common/theme-toggle";
 
 function iconFor(key: NavItem["icon"]) {
   switch (key) {
-    case "overview":
-      return <LayoutDashboard className="h-4 w-4" />;
     case "ingestion":
       return <FileUp className="h-4 w-4" />;
     case "invoices":
@@ -57,7 +54,6 @@ function iconFor(key: NavItem["icon"]) {
       return null;
   }
 }
-
 
 function initialsFromEmail(email: string) {
   if (!email) return "U";
@@ -79,12 +75,12 @@ function getActiveHref(pathname: string) {
   const exact = items.find((i) => i.href === pathname);
   if (exact) return exact.href;
 
-  // Otherwise longest prefix match (excluding /dashboard)
+  // Otherwise longest prefix match
   const prefixMatches = items
-    .filter((i) => i.href !== "/dashboard" && pathname.startsWith(i.href))
+    .filter((i) => pathname.startsWith(i.href))
     .sort((a, b) => b.href.length - a.href.length);
 
-  return prefixMatches[0]?.href ?? "/dashboard";
+  return prefixMatches[0]?.href ?? "/invoices";
 }
 
 export function DashboardShell({
@@ -115,7 +111,7 @@ export function DashboardShell({
     try {
       window.localStorage.setItem(
         "dashboard:sidebarCollapsed",
-        sidebarCollapsed ? "1" : "0"
+        sidebarCollapsed ? "1" : "0",
       );
     } catch {
       // ignore
@@ -137,8 +133,9 @@ export function DashboardShell({
       <div className="flex min-h-screen">
         {/* Desktop sidebar (hard-left, collapsible) */}
         <aside
-          className={`hidden lg:flex lg:flex-col lg:border-r lg:bg-background transition-[width] duration-200 ease-out ${sidebarCollapsed ? "lg:w-[76px]" : "lg:w-[280px]"
-            }`}
+          className={`hidden lg:flex lg:flex-col lg:border-r lg:bg-background transition-[width] duration-200 ease-out ${
+            sidebarCollapsed ? "lg:w-[76px]" : "lg:w-[280px]"
+          }`}
         >
           <div className="flex items-center justify-between gap-2 px-3 py-3">
             <BrandBlock collapsed={sidebarCollapsed} />
@@ -150,7 +147,7 @@ export function DashboardShell({
             <div className="p-2">
               <NavList
                 activeHref={activeHref}
-                onNavigate={() => { }}
+                onNavigate={() => {}}
                 collapsed={sidebarCollapsed}
               />
             </div>
@@ -186,7 +183,11 @@ export function DashboardShell({
               <div className="lg:hidden">
                 <Sheet>
                   <SheetTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label="Open menu">
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Open menu"
+                    >
                       <Menu className="h-4 w-4" />
                     </Button>
                   </SheetTrigger>
@@ -201,7 +202,7 @@ export function DashboardShell({
                         <div className="mt-4">
                           <NavList
                             activeHref={activeHref}
-                            onNavigate={() => { }}
+                            onNavigate={() => {}}
                           />
                         </div>
                       </div>
@@ -215,7 +216,9 @@ export function DashboardShell({
                 variant="outline"
                 size="icon"
                 className="hidden lg:inline-flex"
-                aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                aria-label={
+                  sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"
+                }
                 onClick={() => setSidebarCollapsed((v) => !v)}
               >
                 {sidebarCollapsed ? (
@@ -226,8 +229,14 @@ export function DashboardShell({
               </Button>
 
               {/* Brand (mobile only, since desktop brand is in sidebar) */}
-              <Link href="/dashboard" className="flex items-center gap-3 lg:hidden">
-                <div className="h-9 w-9 rounded-2xl bg-primary" aria-hidden="true" />
+              <Link
+                href="/invoices"
+                className="flex items-center gap-3 lg:hidden"
+              >
+                <div
+                  className="h-9 w-9 rounded-2xl bg-primary"
+                  aria-hidden="true"
+                />
                 <div className="leading-tight">
                   <p className="text-sm font-semibold">SaaS Admin</p>
                   <p className="text-xs text-muted-foreground">Boilerplate</p>
@@ -238,7 +247,10 @@ export function DashboardShell({
               <div className="flex flex-1 items-center">
                 <div className="relative w-full max-w-xl">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input placeholder="Search… (placeholder)" className="h-9 pl-9" />
+                  <Input
+                    placeholder="Search… (placeholder)"
+                    className="h-9 pl-9"
+                  />
                   <div className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded-md border bg-muted px-2 py-0.5 text-[10px] text-muted-foreground sm:block">
                     ⌘K
                   </div>
@@ -253,7 +265,9 @@ export function DashboardShell({
                   <DropdownMenuTrigger asChild>
                     <Button variant="outline" className="h-9 gap-2">
                       <Avatar className="h-6 w-6">
-                        <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                        <AvatarFallback className="text-xs">
+                          {initials}
+                        </AvatarFallback>
                       </Avatar>
                       <span className="hidden max-w-[160px] truncate text-xs sm:inline">
                         {userEmail}
@@ -261,13 +275,18 @@ export function DashboardShell({
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-56">
-                    <DropdownMenuLabel className="text-xs">Account</DropdownMenuLabel>
+                    <DropdownMenuLabel className="text-xs">
+                      Account
+                    </DropdownMenuLabel>
                     <div className="px-2 pb-2 text-xs text-muted-foreground">
                       {userEmail}
                     </div>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <Link href="/settings" className="flex items-center gap-2">
+                      <Link
+                        href="/settings"
+                        className="flex items-center gap-2"
+                      >
                         <Settings className="h-4 w-4" />
                         Settings
                       </Link>
@@ -336,8 +355,11 @@ function NavList({
           <nav className={`space-y-1 ${collapsed ? "pt-1" : ""}`}>
             {section.items.map((item) => {
               const active = item.href === activeHref;
-              const base = "group w-full rounded-xl transition-colors flex items-center";
-              const sizing = collapsed ? "justify-center px-2" : "justify-start gap-2 px-3";
+              const base =
+                "group w-full rounded-xl transition-colors flex items-center";
+              const sizing = collapsed
+                ? "justify-center px-2"
+                : "justify-start gap-2 px-3";
 
               return (
                 <Button
@@ -354,15 +376,18 @@ function NavList({
                     className="flex w-full items-center"
                   >
                     <span
-                      className={`relative flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground group-hover:text-foreground ${collapsed ? "mx-auto" : ""
-                        }`}
+                      className={`relative flex h-9 w-9 items-center justify-center rounded-lg bg-muted/60 text-muted-foreground group-hover:text-foreground ${
+                        collapsed ? "mx-auto" : ""
+                      }`}
                     >
                       {iconFor(item.icon)}
                     </span>
 
                     {!collapsed && (
                       <>
-                        <span className="ml-2 flex-1 truncate">{item.label}</span>
+                        <span className="ml-2 flex-1 truncate">
+                          {item.label}
+                        </span>
 
                         {item.badge && (
                           <Badge variant="secondary" className="text-[10px]">
@@ -371,7 +396,10 @@ function NavList({
                         )}
 
                         {active && (
-                          <span className="ml-2 h-2 w-2 rounded-full bg-primary" aria-hidden="true" />
+                          <span
+                            className="ml-2 h-2 w-2 rounded-full bg-primary"
+                            aria-hidden="true"
+                          />
                         )}
                       </>
                     )}
