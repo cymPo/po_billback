@@ -5,7 +5,7 @@ import { Columns2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 export type PdfPlacement = "docked" | "drawer";
 
@@ -71,6 +71,7 @@ export function ReviewPdf({
   min-w-[360px]
   max-w-[860px]"
                 >
+                    <SheetTitle className="sr-only">Invoice PDF Source</SheetTitle>
                     <div className="flex h-full flex-col">
                         {/* Drawer header: Dock (left) */}
                         <div className="border-b bg-background p-4">
